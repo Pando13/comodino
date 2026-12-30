@@ -31,18 +31,26 @@ canvas,#nuvole,#pioggia,#velo{position:absolute;inset:0;width:100%;height:100%}
 #tempo{position:absolute;right:var(--m);top:calc(var(--m)*.8);text-align:right;font-size:min(2.9vw,4.8vh);line-height:1.2;font-weight:600}
 #gradi{font:700 calc(var(--c)*.42)/.8 "Sofia Sans Extra Condensed","Arial Narrow",sans-serif;margin:.12em 0 .1em}
 #strada{position:absolute;left:var(--m);right:var(--m);bottom:0;height:var(--g);transition:opacity .8s}
-.titolo{position:absolute;inset:0;display:flex;align-items:center;font-size:clamp(17px,min(3.2vw,5.4vh),44px);line-height:1.16;font-weight:500}
+.titolo{position:absolute;top:0;bottom:0;left:0;display:flex;align-items:center;font-size:clamp(17px,min(3.2vw,5.4vh),44px);line-height:1.16;font-weight:500}
 .titolo p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-wrap:balance}
 .titolo b{font-weight:700;color:var(--a);margin-right:.5em}
 #ore{position:absolute;inset:0;opacity:0;transition:opacity .3s;font-size:clamp(13px,min(2.3vw,3.8vh),30px);line-height:1.15;text-align:center;font-weight:500}
-#ore div{position:absolute;top:50%;transform:translate(-50%,-50%)}
+#ore div{position:absolute;top:58%;transform:translate(-50%,-50%)}
 #ore b{display:block;font-size:1.35em;font-weight:700}
 #ore i{font-style:normal;display:block;color:#7cc4ff;min-height:1.15em}
-#ore hr{position:absolute;top:0;height:11%;width:5px;margin-left:-2.5px;border:0;border-radius:2px;background:var(--a);left:0}
-#tram{position:absolute;bottom:calc(var(--g)*.04);left:0;height:calc(var(--g)*1.12);aspect-ratio:460/130;transform:translateX(-110%);will-change:transform}
+#ore hr{position:absolute;top:0;left:0;margin:0;width:100%;height:4px;border:0;background:var(--rotaia);border-radius:2px}
+#ore u{position:absolute;top:2px;left:0;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:var(--a);will-change:transform}
+#tram{position:absolute;bottom:calc(var(--g)*.04);left:0;height:calc(var(--g)*1.3);aspect-ratio:604/180;overflow:visible;transform:translateX(-110%);will-change:transform}
+#invito{position:absolute;right:0;top:50%;transform:translateY(-50%);padding:.55em 1em;border-radius:99px;background:var(--a);color:#141a30;font-weight:700;font-size:clamp(15px,min(2.3vw,3.9vh),30px);transition:opacity .3s}
+.titolo{right:calc(min(2.3vw,3.9vh)*9 + 24px)}
+#senso,.dritto{transform-box:fill-box;transform-origin:center}
+#senso{transform-box:view-box}
+#tram.indietro #senso,#tram.indietro .dritto{transform:scaleX(-1)}
 body.viaggio #ore{opacity:1}
+body.viaggio #invito{opacity:0}
 body.viaggio .titolo,body.viaggio #tram{opacity:0}
 body.notte #ora{font-weight:250;letter-spacing:-.035em}
+body.notte #ore i{color:var(--a)}
 body.notte #tempo,body.notte #gradi{font-weight:400}
 body.notte:not(.sbircia) #strada,body.notte:not(.sbircia) #data,body.notte #tram{opacity:0}
 @media (orientation:portrait){
@@ -55,6 +63,7 @@ body.notte:not(.sbircia) #strada,body.notte:not(.sbircia) #data,body.notte #tram
   #cosa{align-self:end}
   .titolo{font-size:clamp(17px,min(4.6vw,2.8vh),40px)}
   .titolo p{-webkit-line-clamp:3}
+  .titolo{right:138px}
 }
 @media (prefers-reduced-motion:reduce){#nuvole svg,#pioggia div{animation:none!important}}
 </style>
@@ -71,9 +80,10 @@ body.notte:not(.sbircia) #strada,body.notte:not(.sbircia) #data,body.notte #tram
   <div id="tempo"><div id="data"></div><div id="gradi"></div><div id="cosa"></div><div id="poi"></div><div id="mm"></div></div>
   <div id="strada">
     <div class="titolo"><p></p></div><div class="titolo"><p></p></div>
+    <div id="invito">Prossime ore</div>
     <div id="ore"></div>
   </div>
-  <svg id="tram" viewBox="0 0 460 130" aria-hidden="true"></svg>
+  <svg id="tram" viewBox="0 0 604 180" aria-hidden="true"></svg>
 </div>
 <script>
 // ---- Da personalizzare ----
@@ -155,9 +165,13 @@ function buio(d){           // 0 pieno giorno, 1 notte: scende nell'ora prima, r
 // ---- Il disegno ----
 let L=0,H=0,G=0,D=1;
 const caso=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x);};
+function nitidezza(n){       // mentre il dito si muove si disegna a definizione piu' bassa, poi torna nitido
+  if(n===D&&$('cielo').width===Math.round(L*D))return;
+  D=n;for(const id of ['cielo','citta']){$(id).width=Math.round(L*D);$(id).height=Math.round(H*D);}
+}
+const PIENA=()=>Math.min(devicePixelRatio||1,2);
 function misura(){
-  D=Math.min(devicePixelRatio||1,2);L=innerWidth;H=innerHeight;G=$('strada').offsetHeight;
-  for(const id of ['cielo','citta']){$(id).width=L*D;$(id).height=H*D;}
+  L=innerWidth;H=innerHeight;G=$('strada').offsetHeight;D=0;nitidezza(PIENA());
   $('nuvole').innerHTML=[...Array(8)].map((_,i)=>{
     const l=(.2+caso(i+3)*.2)*Math.max(L,700),a=l*.09,y=H*.4+caso(i+9)*(H*.24),x=((i*.37+.05)%1)*L-l*.4;
     const r=(px,py,pl)=>`<rect x="${px*l}" y="${py*a}" width="${pl*l}" height="${a}" rx="${a/2}"/>`;
@@ -224,8 +238,12 @@ function disegnaCitta(d,A,cod,zen,ori,q){
     const letto=21+Math.pow(caso(n+2e3),1.4)*5.2,sveglia=5.8+caso(n+4e3)*2.6,h=ora<12?ora+24:ora;
     return h>=24+sveglia||h<letto;
   };
-  const fin=(fx,fy,l,h,colore)=>{const on=accesa(),n=seme;x.fillStyle=on?LUCI[n%3]:css(mix(colore,ori,.16+luce*.1));x.fillRect(fx,fy,l,h);};
-  const griglia=(x0,x1,y0,y1,px,py,l,h,colore)=>{for(let y=y0;y+h<=y1;y+=py)for(let a=x0;a+l<=x1+.01;a+=px)fin(a,y,l,h,colore);};
+  // le finestre dello stesso colore si dipingono in un colpo solo
+  const griglia=(x0,x1,y0,y1,px,py,l,h,colore)=>{
+    const g=[[],[],[],[]];
+    for(let y=y0;y+h<=y1;y+=py)for(let a=x0;a+l<=x1+.01;a+=px){const on=accesa();g[on?seme%3:3].push(a,y);}
+    g.forEach((v,i)=>{if(!v.length)return;x.fillStyle=i<3?LUCI[i]:css(mix(colore,ori,.16+luce*.1));x.beginPath();for(let k=0;k<v.length;k+=2)x.rect(v[k],v[k+1],l,h);x.fill();});
+  };
   const forma=(colore,...p)=>{x.fillStyle=css(colore);x.beginPath();x.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)x.lineTo(p[i],p[i+1]);x.fill();};
   x.save();x.translate(ox,base);x.scale(s,-s);
   const sole=mix(medio,ori,.22),ombra=mix(medio,notte,.3);
@@ -283,35 +301,44 @@ function disegnaCitta(d,A,cod,zen,ori,q){
     const o=nebbia(cod)?.42:bagnato(cod)?.13:.06;x.fillStyle=css(ori,o);
     for(let i=0;i<5;i++)x.fillRect(0,base-H*(.27-i*.05),L,H*.27);
   }
-  const st=document.documentElement.style;
-  st.setProperty('--strada',css(mix(rgb('#080b16'),rgb('#141d33'),luce)));
-  st.setProperty('--rotaia',css(mix(rgb('#1d2440'),rgb('#3a4869'),luce)));
+  vesti('--vetro',css(mix(rgb('#ffdc8c'),rgb('#a9cfe0'),chiudi((luce-.45)*3))));vesti('--fari',scuro?1:0);
+  vesti('--strada',css(mix(rgb('#080b16'),rgb('#141d33'),luce)));
+  vesti('--rotaia',css(mix(rgb('#1d2440'),rgb('#3a4869'),luce)));
 }
 const FASI=[['#fff8ea','#c0643f'],['#ffc65c','#c0643f']].map(p=>p.map(rgb));
-let salto=0,mostrato='';     // salto: ore avanti rispetto ad adesso, trascinando il dito
-function disegna(){
-  const vero=new Date(),d=new Date(+vero+salto*36e5),viaggia=salto>0;
-  if(viaggia)d.setMinutes(Math.floor(d.getMinutes()/10)*10);
-  const m=che(d,viaggia),cod=m?m.c:1,A=astri(d),q=grigiore(cod),b=buio(vero);
-  const [zen,ori]=tinte(A.sole.alt,q),n=eNotte(vero);
-  document.body.classList.toggle('notte',n);
-  document.body.classList.toggle('viaggio',viaggia||tocco);
-  const st=document.documentElement.style;
-  st.setProperty('--t',css(mix(...FASI[0],b)));st.setProperty('--a',css(mix(...FASI[1],b)));
-  st.setProperty('--nube',css(mix(ori,A.sole.alt>-2?rgb('#ffffff'):zen,.3)));
-  $('velo').style.opacity=b*.5;
+let salto=0,aperta=false,mostrato='';     // salto: ore avanti rispetto ad adesso, trascinando il dito
+const giornoLungo=new Intl.DateTimeFormat('it-IT',{weekday:'long',day:'numeric',month:'long'});
+const vars={},vesti=(k,v)=>{if(vars[k]!==v){vars[k]=v;document.documentElement.style.setProperty(k,v);}};
+function quando(){
+  const d=new Date(Date.now()+salto*36e5);
+  if(salto)d.setMinutes(Math.floor(d.getMinutes()/10)*10,0,0);
+  return d;
+}
+function scrivi(){          // ora, meteo e cursore: leggerissimo, segue sempre il dito
+  const d=quando(),m=che(d,salto>0),g=giornoLungo.format(d);
   $('ora').textContent=oraIt(d);
-  const g=d.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
   $('data').textContent=g[0].toUpperCase()+g.slice(1);
   $('gradi').textContent=m?segno(m.t):'';
   $('cosa').textContent=m?cielo(m.c):tentato?'Meteo non disponibile':'';
   $('poi').textContent=m?m.poi:'';$('mm').textContent=m?m.mm:'';
+  const u=$('ore').querySelector('u');
+  if(u)u.style.transform=`translateX(${salto/24*$('ore').clientWidth}px)`;
+  return m;
+}
+function disegna(){
+  const vero=new Date(),d=quando(),m=scrivi();
+  const cod=m?m.c:1,A=astri(d),q=grigiore(cod),b=buio(vero);
+  const [zen,ori]=tinte(A.sole.alt,q),n=eNotte(vero);
+  document.body.classList.toggle('notte',n);
+  document.body.classList.toggle('viaggio',aperta);
+  vesti('--t',css(mix(...FASI[0],b)));vesti('--a',css(mix(...FASI[1],b)));
+  vesti('--nube',css(mix(ori,A.sole.alt>-2?rgb('#ffffff'):zen,.3)));
+  $('velo').style.opacity=b*.5;
   disegnaCielo(d,A,cod,zen,ori,q);disegnaCitta(d,A,cod,zen,ori,q);
   const quante=cod===0||nebbia(cod)?0:cod===1?2:cod===2?4:8;
   [...$('nuvole').children].forEach((e,i)=>e.style.opacity=i<quante?.9:0);
   $('pioggia').className=neve(cod)?'neve':bagnato(cod)?'acqua':'';
   $('pioggia').style.opacity=n?.45:1;
-  $('ore').querySelector('hr')?.style.setProperty('left',salto/24*100+'%');
 }
 // pioggia e neve sono due immagini che scorrono: pesano pochissimo anche su un tablet economico
 {
@@ -324,16 +351,35 @@ function disegna(){
 
 // ---- Il tram, un Ventotto, porta la notizia successiva ----
 $('tram').innerHTML=(()=>{
-  const f=[...Array(9)].map((_,i)=>`<rect x="${66+i*37}" y="42" width="30" height="29" rx="4"/>`).join('');
-  return `<path d="M228 22 262 2M214 2h64" stroke="#2a3350" stroke-width="3" fill="none"/>
-  <path d="M70 26q160-16 320 0v8H70z" fill="#c9cbd0"/>
-  <path d="M30 34q200-14 400 0 14 14 16 42H14q2-28 16-42z" fill="#f6ecd2"/>
-  <path d="M14 74h432v28q0 8-8 8H22q-8 0-8-8z" fill="#f0b429"/><path d="M14 74h432v5H14z" fill="#b97f12"/><path d="M14 98h432v4q0 8-8 8H22q-8 0-8-8z" fill="#d6991b"/>
-  <g fill="#ffe9ae">${f}<path d="M24 71q1-18 8-29h26v29zM436 71q-1-18-8-29h-26v29z"/></g>
-  <g fill="#3a3040" opacity=".55"><path d="M112 71q0-14 8-14t8 14zM114 52a6 6 0 1 0 12 0 6 6 0 1 0-12 0M260 71q0-15 9-15t9 15zM263 51a6 6 0 1 0 12 0 6 6 0 1 0-12 0M335 71q0-13 8-13t8 13zM337 53a6 6 0 1 0 12 0 6 6 0 1 0-12 0"/></g>
-  <g fill="#1a2036"><path d="M70 108h110l-8 12H78zM280 108h110l-8 12H288z"/><circle cx="96" cy="117" r="11"/><circle cx="154" cy="117" r="11"/><circle cx="306" cy="117" r="11"/><circle cx="364" cy="117" r="11"/></g>
-  <g fill="#8d93a8"><circle cx="96" cy="117" r="4"/><circle cx="154" cy="117" r="4"/><circle cx="306" cy="117" r="4"/><circle cx="364" cy="117" r="4"/></g>
-  <circle cx="22" cy="88" r="5" fill="#fff6d0"/><circle cx="438" cy="88" r="5" fill="#fff6d0"/>`;
+  const cappotti=['#7d3b46','#2f4a6d','#4d6b4f','#8a5a2f','#5a4674'],pelle=['#e8b795','#c98f68','#8d5b3f'];
+  const persona=(x,i,h=0)=>`<path d="M${x-9} 104V${94+h}q0-9 9-9t9 9V104z" fill="${cappotti[i%5]}"/><circle cx="${x}" cy="${78+h}" r="6" fill="${pelle[i%3]}"/><path d="M${x-6.4} ${78+h}a6.4 6.6 0 0 1 12.8 0q-6-4-12.8 0z" fill="${['#2a2230','#6b4a30','#d9d4cc','#3b2a22'][i%4]}"/>`;
+  const finestra=(x,chi)=>`<rect x="${x}" y="62" width="31" height="42" rx="3" fill="var(--vetro)"/>${chi}<path d="M${x+5} 104 ${x+17} 62h6l-12 42z" fill="#fff" opacity=".16"/><path d="M${x} 72h31" stroke="#8a5430" stroke-width="2"/><rect x="${x}" y="62" width="31" height="42" rx="3" fill="none" stroke="#8a5430" stroke-width="2.6"/>`;
+  const fila=(x0,gente)=>[0,1,2,3,4].map(i=>finestra(x0+i*35.5,gente[i]!=null?persona(x0+i*35.5+16,gente[i],gente[i]%2*3):'')).join('');
+  const porta=(x,l)=>`<rect x="${x-3}" y="57" width="${l+6}" height="97" rx="3" fill="#8f5a12"/>`+[0,1].map(k=>{const a=x+k*l/2;return `<rect x="${a+.7}" y="60" width="${l/2-1.4}" height="93" rx="2" fill="#f3b72f"/><rect x="${a+4}" y="65" width="${l/2-8}" height="52" rx="2" fill="var(--vetro)" stroke="#8a5430" stroke-width="1.8"/><rect x="${a+4}" y="123" width="${l/2-8}" height="24" rx="2" fill="#dd9f1c"/>`;}).join('')+`<rect x="${x-3}" y="154" width="${l+6}" height="4" fill="#3b4157"/>`;
+  const carrello=x=>`<path d="M${x-42} 156h84l-7 12h-70z" fill="#20263c"/><path d="M${x-14} 160h28v8h-28z" fill="#3b4157"/>`+[-26,26].map(d=>`<circle cx="${x+d}" cy="166" r="11" fill="#2c334b"/><circle cx="${x+d}" cy="166" r="7.6" fill="#7d859c"/><circle cx="${x+d}" cy="166" r="2.6" fill="#20263c"/>`).join('');
+  return `<defs><linearGradient id="fascio"><stop stop-color="#fff0bd" stop-opacity=".6"/><stop offset="1" stop-color="#fff0bd" stop-opacity="0"/></linearGradient>
+  <linearGradient id="giallo" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffcf4a"/><stop offset=".55" stop-color="#f3b325"/><stop offset="1" stop-color="#cf8a12"/></linearGradient>
+  <linearGradient id="tetto" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#a7a39c"/><stop offset="1" stop-color="#65625f"/></linearGradient></defs>
+  <g id="senso">
+  <path d="M586 126 760 98v74L586 136z" fill="url(#fascio)" opacity="var(--fari)"/>
+  <g fill="none" stroke="#39415c" stroke-width="2.6" stroke-linejoin="round"><path d="M276 32 300 20 276 7M324 32 300 20 324 7M262 32h76"/><path d="M268 6h64" stroke-width="3.6"/></g>
+  ${carrello(128)}${carrello(466)}<path d="M206 156h182v8H206z" fill="#20263c"/>
+  <path d="M96 46l9-13h392l9 13z" fill="#d9d2c2"/><path d="M101 38h398" stroke="#7b7770" stroke-width="5" stroke-dasharray="22 8"/><path d="M103 33.500h396" stroke="#f4efe2" stroke-width="2.4"/>
+  <path d="M22 58q3-13 32-14h494q26 1 32 14z" fill="url(#tetto)"/>
+  <path d="M26 156q-6 0-6-7V70q0-14 14-14h526q14 0 17 14l7 40v39q0 7-7 7z" fill="#fbf0d3"/>
+  <path d="M20 108h564v41q0 7-7 7H26q-6 0-6-7z" fill="url(#giallo)"/>
+  <path d="M20 107h564v3.600H20z" fill="#8f5a12"/><path d="M20 113.500h564" stroke="#ffe48f" stroke-width="1.6"/><path d="M20 147h564" stroke="#a96c0b" stroke-width="1.6"/>
+  <path d="M22 57h556" stroke="#c9b98f" stroke-width="2.4"/>
+  ${fila(86,[0,null,1,2,null])}${fila(338,[3,4,null,6,null])}
+  ${porta(38,38)}${porta(270,60)}
+  <path d="M526 63h30q5 0 6 5l5 36h-41z" fill="var(--vetro)"/>${persona(541,1)}<path d="M526 63h30q5 0 6 5l5 36h-41z" fill="none" stroke="#8a5430" stroke-width="2.6"/>
+  <path d="M572 66l6 38" stroke="#8a5430" stroke-width="2.6"/>
+  <rect x="526" y="116" width="34" height="26" rx="3" fill="#fbf0d3" stroke="#8f5a12" stroke-width="1.6"/>
+  <rect x="506" y="26" width="46" height="21" rx="3" fill="#1b2136" stroke="#8d93a8" stroke-width="1.4"/>
+  <circle cx="581" cy="130" r="8.500" fill="#8d93a8"/><circle cx="582" cy="130" r="6" fill="#fff4c9"/>
+  <path d="M572 150h20v6h-20zM12 150h16v6H12z" fill="#39415c"/><circle cx="21" cy="130" r="4" fill="#d1443a"/>
+  <g font-family="Sofia Sans Semi Condensed,Arial Narrow,sans-serif" font-weight="700" text-anchor="middle"><text class="dritto" x="543" y="136" font-size="21" fill="#8f3b16">28</text><text class="dritto" x="529" y="42" font-size="17" fill="#ffd766">1</text><text class="dritto" x="173" y="135" font-size="15" fill="#8a5205">COMODINO</text><text class="dritto" x="425" y="135" font-size="15" fill="#8a5205">MILANO</text></g>
+  </g>`;
 })();
 const cartelli=[...document.querySelectorAll('.titolo')];
 let inVista=0,verso=1,inCorsa=false;
@@ -341,12 +387,13 @@ function passa(etichetta,testo){
   const prima=cartelli[inVista],dopo=cartelli[inVista^=1],p=dopo.firstElementChild;
   p.textContent=testo;
   if(etichetta){const b=document.createElement('b');b.textContent=etichetta;p.prepend(b);}
-  if(fermo||document.body.classList.contains('notte')||salto||!prima.textContent){prima.style.visibility='hidden';dopo.style.visibility='visible';return;}
+  if(fermo||document.body.classList.contains('notte')||aperta||!prima.textContent){prima.style.visibility='hidden';dopo.style.visibility='visible';return;}
   const l=$('tram').getBoundingClientRect().width,box=$('strada').getBoundingClientRect(),T=Math.max(6500,(L+l)*6.5),v=(L+l)/T;
   const da=((verso>0?box.left:L-box.right)+l/2)/v,dur=box.width/v,opz={delay:da,duration:dur,fill:'both'};
   dopo.style.visibility='visible';inCorsa=true;
   const fuori=verso>0?'inset(0 0 0 100%)':'inset(0 100% 0 0)',coperto=verso>0?'inset(0 100% 0 0)':'inset(0 0 0 100%)',tutto='inset(0 0 0 0)';
   const a=prima.animate({clipPath:[tutto,fuori]},opz),c=dopo.animate({clipPath:[coperto,tutto]},opz);
+  $('tram').classList.toggle('indietro',verso<0);
   const giro=[`translateX(${-l}px)`,`translateX(${L}px)`];
   $('tram').animate({transform:verso>0?giro:giro.reverse()},{duration:T}).onfinish=()=>{prima.style.visibility='hidden';a.cancel();c.cancel();inCorsa=false;};
   verso=-verso;
@@ -378,55 +425,79 @@ async function notizie(){
   }catch(e){if(!titoli.length&&!turno)passa('','Notizie non disponibili');}
 }
 function avanti(){
-  if(inCorsa||salto)return;
+  if(inCorsa||aperta)return;
   turno++;
-  if(turno===2)return passa('','Trascina il dito di lato: la finestra ti mostra le prossime 24 ore');
   if(turno%5===0||!titoli.length)return passa(...curiosita[nCur++%curiosita.length]);
   const x=titoli[prossima++%titoli.length];
   passa((x.n?'Nuova ':'')+(isNaN(x.d)?'':oraIt(x.d)),x.t);
 }
 
-// ---- Dito: tocco di notte = 30 secondi di dettagli; trascinare = viaggio nelle prossime 24 ore ----
-let giu=null,tocco=false,rientro,sbirciata,pronto=0;
+// ---- Dito: un tocco apre la riga delle ore; il cursore va dove sta il dito, in tutte e due le direzioni ----
+// Di notte il primo tocco mostra i dettagli per 30 secondi, il secondo apre le ore.
+let giu=null,chiusura,sbirciata,richiesto=0,costo=0,ultimoDisegno=0,passoVisto=-1;
 function scalaOre(){
-  const i=w?w.hourly.time.indexOf(isoOra(new Date())):-1;
+  const i=w?w.hourly.time.indexOf(isoOra(new Date())):-1,h=i<0?null:w.hourly,adesso=new Date().getHours();
   let o='<hr>';
   for(let j=0;j<=24;j+=L<600?4:3){
-    const h=i<0?null:w.hourly,p=h?.precipitation_probability[i+j];
+    const p=h?.precipitation_probability[i+j],t=h?.temperature_2m[i+j];
     const a=j===0?'left:0;transform:translateY(-50%);text-align:left':j===24?'left:auto;right:0;transform:translateY(-50%);text-align:right':`left:${j/24*100}%`;
-    o+=`<div style="${a}">${j?(new Date().getHours()+j)%24:'ora'}<b>${h&&h.temperature_2m[i+j]!=null?segno(h.temperature_2m[i+j]):''}</b><i>${p>=20?p+'%':''}</i></div>`;
+    o+=`<div style="${a}">${j?(adesso+j)%24:'ora'}<b>${t!=null?segno(t):''}</b><i>${p>=20?p+'%':''}</i></div>`;
   }
-  $('ore').innerHTML=o;
+  $('ore').innerHTML=o+'<u></u>';
 }
-const ridisegna=()=>{if(!pronto)pronto=requestAnimationFrame(()=>{pronto=0;disegna();});};
 function sbircia(s){document.body.classList.add('sbircia');clearTimeout(sbirciata);sbirciata=setTimeout(()=>document.body.classList.remove('sbircia'),s*1000);}
-function torna(){
-  const da=salto,t0=performance.now();
-  (function passo(t){
-    if(giu)return;
-    const k=chiudi((t-t0)/900);salto=k<1?da*Math.pow(1-k,3):0;disegna();
-    if(k<1)requestAnimationFrame(passo);
-  })(t0);
+function apri(){
+  if(aperta)return;
+  aperta=true;passoVisto=-1;scalaOre();document.body.classList.add('viaggio');
+  if(eNotte(new Date()))sbircia(60);
 }
-addEventListener('pointerdown',e=>{giu={x:e.clientX,s:salto};clearTimeout(rientro);});
-addEventListener('pointermove',e=>{
-  if(!giu)return;
-  const dx=e.clientX-giu.x;
-  if(!tocco&&Math.abs(dx)<12)return;
-  if(!tocco){tocco=true;scalaOre();}
-  salto=chiudi(giu.s+dx/(L*.9)*24,0,24);
-  if(eNotte(new Date()))sbircia(30);
-  ridisegna();
+function segui(x){          // il testo segue subito il dito; il paesaggio appena il tablet ce la fa
+  const box=$('strada').getBoundingClientRect();
+  salto=chiudi((x-box.left)/box.width)*24;
+  if(salto<.4)salto=0;
+  if(!richiesto)richiesto=requestAnimationFrame(aggiorna);
+}
+function aggiorna(){
+  richiesto=0;scrivi();
+  const passo=Math.round(salto*6),ora=performance.now();
+  if(passo===passoVisto)return;
+  if(ora-ultimoDisegno<costo*2){richiesto=requestAnimationFrame(aggiorna);return;}
+  passoVisto=passo;nitidezza(giu?Math.min(1,PIENA()):PIENA());disegna();
+  ultimoDisegno=performance.now();costo=ultimoDisegno-ora;
+}
+function programmaChiusura(){
+  clearTimeout(chiusura);
+  chiusura=setTimeout(()=>{
+    const da=salto,t0=performance.now();
+    (function passo(){
+      if(giu)return;
+      const k=chiudi((performance.now()-t0)/900);
+      if(k<1){salto=da*Math.pow(1-k,3);aggiorna();requestAnimationFrame(passo);return;}
+      salto=0;aperta=false;nitidezza(PIENA());disegna();
+    })();
+  },10000);
+}
+addEventListener('pointerdown',e=>{
+  if(!e.isPrimary)return;
+  clearTimeout(chiusura);
+  giu={x:e.clientX,mosso:false,eraAperta:aperta};
+  if(aperta)segui(e.clientX);
 });
-function su(){
-  if(!giu)return;
+addEventListener('pointermove',e=>{
+  if(!giu||!e.isPrimary)return;
+  if(!giu.mosso&&Math.abs(e.clientX-giu.x)<8)return;
+  giu.mosso=true;apri();segui(e.clientX);
+});
+function su(e){
+  if(!giu||!e.isPrimary)return;
+  const {mosso,eraAperta}=giu,notte=eNotte(new Date()),spento=notte&&!document.body.classList.contains('sbircia');
   giu=null;tieniAcceso();
-  if(tocco){tocco=false;rientro=setTimeout(torna,4000);return;}
-  if(salto)torna();
-  else if(eNotte(new Date()))sbircia(30);
-  if(matchMedia('(pointer:coarse)').matches&&!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});
+  if(!mosso&&!eraAperta){if(spento)sbircia(30);else apri();}
+  if(aperta){passoVisto=-1;costo=0;if(!richiesto)richiesto=requestAnimationFrame(aggiorna);programmaChiusura();}
+  if(e.type==='pointerup'&&matchMedia('(pointer:coarse)').matches&&!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});
 }
 addEventListener('pointerup',su);addEventListener('pointercancel',su);
+addEventListener('contextmenu',e=>e.preventDefault());
 
 // ---- Schermo sempre acceso ----
 let blocco=null;
@@ -438,7 +509,7 @@ document.addEventListener('visibilitychange',()=>{tieniAcceso();if(document.visi
 
 addEventListener('resize',()=>{misura();disegna();});
 misura();disegna();tieniAcceso();meteo();notizie();
-setInterval(()=>{const o=oraIt(new Date());if(o!==mostrato&&!salto){mostrato=o;disegna();}},1000);
+setInterval(()=>{const o=oraIt(new Date());if(o!==mostrato&&!aperta){mostrato=o;disegna();}},1000);
 setInterval(avanti,OGNI*1000);
 setInterval(meteo,15*6e4);
 setInterval(notizie,5*6e4);
