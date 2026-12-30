@@ -24,7 +24,7 @@ main{flex:1;display:grid;grid-template-columns:1.6fr 1fr;align-items:center;gap:
 .n.new time{color:var(--a);font-weight:700}
 #notturno{display:none}
 body.notte{--t:#a9583c;--s:#6e3a28;--a:#a9583c;justify-content:center;text-align:center}
-body.notte main{display:block;flex:0}
+body.notte main{display:block;flex:none}
 body.notte #box,body.notte #news{display:none}
 body.notte #ora{font-size:30vw}
 body.notte #notturno{display:block;font-size:4.2vw;color:var(--s)}
@@ -86,22 +86,21 @@ function ruota(){
 }
 const viste=new Map();
 let titoli=[],pagina=0;
-const leggi=async u=>{
-  const j=await (await fetch('https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(u))).json();
-  if(j.status!=='ok'||!j.items.length)throw 0;
-  return j.items;
-};
 async function notizie(){
   try{
-    let items;
-    try{items=await leggi('https://tg24.sky.it/rss/tg24_flipboard.ultimenews.xml');}
-    catch(e){items=await leggi('https://www.ansa.it/sito/ansait_rss.xml');}
+    const r=await fetch('notizie.xml?t='+Date.now());
+    if(!r.ok)throw 0;
+    const xml=new DOMParser().parseFromString(await r.text(),'text/xml');
+    const items=[...xml.querySelectorAll('item')].slice(0,12).map(x=>({
+      title:x.querySelector('title')?.textContent.trim()||'',
+      pubDate:x.querySelector('pubDate')?.textContent||''}));
+    if(!items.length)throw 0;
     const primo=!viste.size,ora=Date.now();
     let arrivate=false;
     titoli=items.map(x=>{
       if(!viste.has(x.title)){viste.set(x.title,primo?0:ora);if(!primo)arrivate=true;}
       return {t:new DOMParser().parseFromString(x.title,'text/html').body.textContent,
-        d:new Date(x.pubDate.replace(' ','T')+'Z'),n:ora-viste.get(x.title)<15*60000};
+        d:new Date(x.pubDate),n:ora-viste.get(x.title)<15*60000};
     }).sort((a,b)=>b.n-a.n||b.d-a.d);
     if(primo||arrivate){pagina=0;mostra();}
   }catch(e){if(!titoli.length)$('news').innerHTML='<div class="n">Notizie non disponibili</div>';}
