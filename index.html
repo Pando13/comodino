@@ -4,42 +4,65 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Comodino</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;400;600&display=swap">
 <style>
-:root{color-scheme:dark}
-html,body{height:100%;margin:0;background:#000;color:#e8b98a;font-family:system-ui,sans-serif}
-body{display:flex;flex-direction:column;justify-content:space-between;padding:6vh 6vw;box-sizing:border-box}
-#ora{font-size:26vw;font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
-.riga{display:flex;justify-content:space-between;font-size:3.6vw;color:#a98a70}
-#news{font-size:3.4vw;line-height:1.35;min-height:2.7em;border-top:1px solid #3a2c20;padding-top:3vh}
+:root{color-scheme:dark;--testo:#f3e9dc;--tenue:#8f877e;--accento:#f0a860}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#000;color:var(--testo);font-family:Outfit,system-ui,sans-serif;overflow:hidden}
+body{display:grid;grid-template-rows:1fr auto auto;gap:4vh;padding:5vh 5vw}
+body.notte{--testo:#8a3b2a;--tenue:#5a261c;--accento:#8a3b2a}
+main{display:grid;grid-template-columns:1.7fr 1fr;align-items:center;gap:4vw}
+#ora{font-size:23vw;font-weight:200;line-height:.9;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#data{font-size:3.4vw;color:var(--accento);margin-top:2vh}
+#meteo{text-align:right}
+#temp{font-size:11vw;font-weight:200;line-height:1}
+#cielo{font-size:3vw}
+#minmax{font-size:2.4vw;color:var(--tenue);margin-top:1vh}
+#ore{display:grid;grid-template-columns:repeat(6,1fr);text-align:center;font-size:2.4vw;color:var(--tenue)}
+#ore b{display:block;font-size:3.2vw;font-weight:400;color:var(--testo)}
+#news{font-size:3vw;line-height:1.3;height:2.6em;padding-left:2vw;border-left:.5vw solid var(--accento);display:flex;align-items:center;transition:opacity .6s}
+body.notte #ore,body.notte #news{visibility:hidden}
 </style>
 </head>
 <body>
-<div class="riga"><span id="data"></span><span id="meteo">Carico il meteo…</span></div>
-<div id="ora"></div>
+<main>
+  <section><div id="ora"></div><div id="data"></div></section>
+  <section id="meteo"><div id="temp">--°</div><div id="cielo">Carico il meteo…</div><div id="minmax"></div></section>
+</main>
+<div id="ore"></div>
 <div id="news">Carico le notizie…</div>
 <script>
 const $=id=>document.getElementById(id);
 function orologio(){
   const d=new Date();
   $('ora').textContent=d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
-  $('data').textContent=d.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
+  const s=d.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
+  $('data').textContent=s[0].toUpperCase()+s.slice(1);
+  document.body.classList.toggle('notte',d.getHours()>=0&&d.getHours()<7);
 }
 function cielo(c){
-  if(c===0)return 'sereno';
-  if(c<=3)return 'nuvoloso';
-  if(c<=48)return 'nebbia';
-  if(c<=67)return 'pioggia';
-  if(c<=77)return 'neve';
-  if(c<=82)return 'rovesci';
-  if(c<=86)return 'neve';
-  return 'temporale';
+  if(c===0)return 'Sereno';
+  if(c<=3)return 'Nuvoloso';
+  if(c<=48)return 'Nebbia';
+  if(c<=67)return 'Pioggia';
+  if(c<=77)return 'Neve';
+  if(c<=82)return 'Rovesci';
+  if(c<=86)return 'Neve';
+  return 'Temporale';
 }
 async function meteo(){
   try{
-    const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=45.46&longitude=9.19&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Europe%2FRome&forecast_days=1');
+    const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=45.46&longitude=9.19&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Europe%2FRome&forecast_days=2');
     const j=await r.json();
-    $('meteo').textContent=`Milano ${Math.round(j.current.temperature_2m)}°, ${cielo(j.current.weather_code)} (${Math.round(j.daily.temperature_2m_min[0])}° / ${Math.round(j.daily.temperature_2m_max[0])}°)`;
-  }catch(e){$('meteo').textContent='Meteo non disponibile';}
+    $('temp').textContent=Math.round(j.current.temperature_2m)+'°';
+    $('cielo').textContent=cielo(j.current.weather_code)+' a Milano';
+    $('minmax').textContent=`Min ${Math.round(j.daily.temperature_2m_min[0])}°, max ${Math.round(j.daily.temperature_2m_max[0])}°`;
+    const h=j.hourly,start=h.time.findIndex(t=>t>j.current.time);
+    $('ore').innerHTML=[0,2,4,6,8,10].map(k=>{
+      const n=start+k;
+      return `<div>${h.time[n].slice(11,16)}<b>${Math.round(h.temperature_2m[n])}°</b>${cielo(h.weather_code[n])}</div>`;
+    }).join('');
+  }catch(e){$('cielo').textContent='Meteo non disponibile';}
 }
 let titoli=[],i=0;
 async function notizie(){
@@ -47,10 +70,15 @@ async function notizie(){
     const r=await fetch('https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent('https://www.ansa.it/sito/ansait_rss.xml'));
     const j=await r.json();
     if(j.status!=='ok')throw 0;
-    titoli=j.items.map(x=>x.title);i=0;scorri();
+    titoli=j.items.map(x=>new DOMParser().parseFromString(x.title,'text/html').body.textContent);
+    i=0;scorri();
   }catch(e){if(!titoli.length)$('news').textContent='Notizie non disponibili';}
 }
-function scorri(){if(titoli.length)$('news').textContent=titoli[i++%titoli.length];}
+function scorri(){
+  if(!titoli.length)return;
+  $('news').style.opacity=0;
+  setTimeout(()=>{$('news').textContent=titoli[i++%titoli.length];$('news').style.opacity=1;},600);
+}
 orologio();meteo();notizie();
 setInterval(orologio,1000);
 setInterval(scorri,12000);
