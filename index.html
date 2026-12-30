@@ -4,86 +4,130 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Comodino</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&display=swap">
 <style>
-:root{color-scheme:dark;--testo:#f3e9dc;--tenue:#8f877e;--accento:#f0a860}
+:root{color-scheme:dark;--t:#f6ede1;--s:#9a9087;--a:#f0a860}
 *{box-sizing:border-box;margin:0}
-html,body{height:100%;background:#000;color:var(--testo);font-family:Outfit,system-ui,sans-serif;overflow:hidden}
-body{display:grid;grid-template-rows:1fr auto auto;gap:4vh;padding:5vh 5vw}
-body.notte{--testo:#8a3b2a;--tenue:#5a261c;--accento:#8a3b2a}
-main{display:grid;grid-template-columns:1.7fr 1fr;align-items:center;gap:4vw}
-#ora{font-size:23vw;font-weight:200;line-height:.9;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-#data{font-size:3.4vw;color:var(--accento);margin-top:2vh}
-#meteo{text-align:right}
-#temp{font-size:11vw;font-weight:200;line-height:1}
-#cielo{font-size:3vw}
-#minmax{font-size:2.4vw;color:var(--tenue);margin-top:1vh}
-#ore{display:grid;grid-template-columns:repeat(6,1fr);text-align:center;font-size:2.4vw;color:var(--tenue)}
-#ore b{display:block;font-size:3.2vw;font-weight:400;color:var(--testo)}
-#news{font-size:3vw;line-height:1.3;height:2.6em;padding-left:2vw;border-left:.5vw solid var(--accento);display:flex;align-items:center;transition:opacity .6s}
-body.notte #ore,body.notte #news{visibility:hidden}
+html,body{height:100%;background:#000;color:var(--t);font-family:Outfit,system-ui,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;gap:3vh;padding:4vh 4vw}
+main{flex:1;display:grid;grid-template-columns:1.6fr 1fr;align-items:center;gap:3vw;min-height:0}
+#ora{font-size:21vw;font-weight:700;line-height:.95;font-variant-numeric:tabular-nums;white-space:nowrap}
+#data{font-size:4.2vw;font-weight:500;color:var(--a)}
+#box{text-align:right;transition:opacity .6s}
+.eti{font-size:2.8vw;color:var(--s)}
+.big{font-size:7vw;font-weight:500;line-height:1.1}
+.txt{font-size:3.4vw;line-height:1.3}
+#news{display:grid;gap:1.6vh;transition:opacity .6s}
+.n{display:flex;gap:2vw;align-items:baseline;border-top:1px solid #2b241e;padding-top:1.6vh;font-size:2.9vw}
+.n time{color:var(--s);min-width:9vw}
+.n span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n.new time{color:var(--a);font-weight:700}
+#notturno{display:none}
+body.notte{--t:#a9583c;--s:#6e3a28;--a:#a9583c;justify-content:center;text-align:center}
+body.notte main{display:block;flex:0}
+body.notte #box,body.notte #news{display:none}
+body.notte #ora{font-size:30vw}
+body.notte #notturno{display:block;font-size:4.2vw;color:var(--s)}
 </style>
 </head>
 <body>
 <main>
   <section><div id="ora"></div><div id="data"></div></section>
-  <section id="meteo"><div id="temp">--°</div><div id="cielo">Carico il meteo…</div><div id="minmax"></div></section>
+  <section id="box"></section>
 </main>
-<div id="ore"></div>
-<div id="news">Carico le notizie…</div>
+<div id="notturno"></div>
+<div id="news"><div class="n">Carico le notizie…</div></div>
 <script>
 const $=id=>document.getElementById(id);
+let forzata=null,timer;
+document.body.onclick=()=>{
+  forzata=!document.body.classList.contains('notte');
+  orologio();
+  clearTimeout(timer);
+  timer=setTimeout(()=>{forzata=null;orologio();},30000);
+};
 function orologio(){
-  const d=new Date();
+  const d=new Date(),h=d.getHours();
   $('ora').textContent=d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
   const s=d.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
   $('data').textContent=s[0].toUpperCase()+s.slice(1);
-  document.body.classList.toggle('notte',d.getHours()>=0&&d.getHours()<7);
+  document.body.classList.toggle('notte',forzata??(h>=22||h<8));
 }
-function cielo(c){
-  if(c===0)return 'Sereno';
-  if(c<=3)return 'Nuvoloso';
-  if(c<=48)return 'Nebbia';
-  if(c<=67)return 'Pioggia';
-  if(c<=77)return 'Neve';
-  if(c<=82)return 'Rovesci';
-  if(c<=86)return 'Neve';
-  return 'Temporale';
-}
+const cielo=c=>c===0?'Sereno':c<=3?'Nuvoloso':c<=48?'Nebbia':c<=67?'Pioggia':c<=77?'Neve':c<=82?'Rovesci':c<=86?'Neve':'Temporale';
+let w=null;
 async function meteo(){
   try{
-    const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=45.46&longitude=9.19&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Europe%2FRome&forecast_days=2');
-    const j=await r.json();
-    $('temp').textContent=Math.round(j.current.temperature_2m)+'°';
-    $('cielo').textContent=cielo(j.current.weather_code)+' a Milano';
-    $('minmax').textContent=`Min ${Math.round(j.daily.temperature_2m_min[0])}°, max ${Math.round(j.daily.temperature_2m_max[0])}°`;
-    const h=j.hourly,start=h.time.findIndex(t=>t>j.current.time);
-    $('ore').innerHTML=[0,2,4,6,8,10].map(k=>{
-      const n=start+k;
-      return `<div>${h.time[n].slice(11,16)}<b>${Math.round(h.temperature_2m[n])}°</b>${cielo(h.weather_code[n])}</div>`;
-    }).join('');
-  }catch(e){$('cielo').textContent='Meteo non disponibile';}
+    const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=45.46&longitude=9.19&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=Europe%2FRome&forecast_days=2');
+    w=await r.json();
+    $('notturno').textContent=`${Math.round(w.current.temperature_2m)}°, ${cielo(w.current.weather_code).toLowerCase()} a Milano`;
+    if(k===0)pannello();
+  }catch(e){$('notturno').textContent='Meteo non disponibile';}
 }
-let titoli=[],i=0;
+const card=(a,b,c)=>`<div class="eti">${a}</div><div class="big">${b}</div><div class="txt">${c}</div>`;
+const capitali=[['Australia','Canberra'],['Canada','Ottawa'],['Mongolia','Ulan Bator'],['Perù','Lima'],['Kenya','Nairobi'],['Islanda','Reykjavík'],['Nuova Zelanda','Wellington'],['Marocco','Rabat'],['Vietnam','Hanoi'],['Uruguay','Montevideo'],['Slovenia','Lubiana'],['Nepal','Kathmandu']];
+const record=[['8.849 m','L’Everest, la vetta più alta sul mare'],['828 m','Il Burj Khalifa di Dubai'],['9,58 s','Usain Bolt sui 100 metri, 2009'],['300 km/h','Il falco pellegrino in picchiata li supera'],['0,44 km²','Città del Vaticano, lo Stato più piccolo'],['30 m','La balenottera azzurra può arrivarci'],['3 cuori','Quelli di un polpo'],['243 giorni','Un giro di Venere su se stesso, in giorni terrestri']];
+const caso=a=>a[Math.floor(Math.random()*a.length)];
+const schede=[
+  ()=>w&&card('Milano adesso',Math.round(w.current.temperature_2m)+'°',`${cielo(w.current.weather_code)}<br>min ${Math.round(w.daily.temperature_2m_min[0])}°, max ${Math.round(w.daily.temperature_2m_max[0])}°`),
+  ()=>{
+    if(!w)return;
+    const h=w.hourly,i=h.time.findIndex(t=>t>w.current.time);
+    return '<div class="eti">Prossime ore</div>'+[1,3,5,7].map(x=>`<div class="txt">${h.time[i+x].slice(11,16)} · ${Math.round(h.temperature_2m[i+x])}° ${cielo(h.weather_code[i+x]).toLowerCase()}</div>`).join('');
+  },
+  ()=>w&&card('Alba e tramonto',w.daily.sunrise[0].slice(11),'Tramonto alle '+w.daily.sunset[0].slice(11)),
+  ()=>{const c=caso(capitali);return card('Capitale: '+c[0],'',c[1]).replace('class="txt"','class="big"');},
+  ()=>{const r=caso(record);return card('Record e stranezze',r[0],r[1]);}
+];
+let k=0;
+function pannello(){$('box').innerHTML=schede[k]()||card('Meteo','…','');}
+function ruota(){
+  $('box').style.opacity=0;
+  setTimeout(()=>{k=(k+1)%schede.length;pannello();$('box').style.opacity=1;},600);
+}
+const viste=new Map();
+let titoli=[],pagina=0;
+const leggi=async u=>{
+  const j=await (await fetch('https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(u))).json();
+  if(j.status!=='ok'||!j.items.length)throw 0;
+  return j.items;
+};
 async function notizie(){
   try{
-    const r=await fetch('https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent('https://www.ansa.it/sito/ansait_rss.xml'));
-    const j=await r.json();
-    if(j.status!=='ok')throw 0;
-    titoli=j.items.map(x=>new DOMParser().parseFromString(x.title,'text/html').body.textContent);
-    i=0;scorri();
-  }catch(e){if(!titoli.length)$('news').textContent='Notizie non disponibili';}
+    let items;
+    try{items=await leggi('https://tg24.sky.it/rss/tg24_flipboard.ultimenews.xml');}
+    catch(e){items=await leggi('https://www.ansa.it/sito/ansait_rss.xml');}
+    const primo=!viste.size,ora=Date.now();
+    let arrivate=false;
+    titoli=items.map(x=>{
+      if(!viste.has(x.title)){viste.set(x.title,primo?0:ora);if(!primo)arrivate=true;}
+      return {t:new DOMParser().parseFromString(x.title,'text/html').body.textContent,
+        d:new Date(x.pubDate.replace(' ','T')+'Z'),n:ora-viste.get(x.title)<15*60000};
+    }).sort((a,b)=>b.n-a.n||b.d-a.d);
+    if(primo||arrivate){pagina=0;mostra();}
+  }catch(e){if(!titoli.length)$('news').innerHTML='<div class="n">Notizie non disponibili</div>';}
 }
-function scorri(){
+function mostra(){
   if(!titoli.length)return;
-  $('news').style.opacity=0;
-  setTimeout(()=>{$('news').textContent=titoli[i++%titoli.length];$('news').style.opacity=1;},600);
+  if(pagina*3>=titoli.length)pagina=0;
+  $('news').replaceChildren(...titoli.slice(pagina*3,pagina*3+3).map(x=>{
+    const div=document.createElement('div'),t=document.createElement('time'),s=document.createElement('span');
+    div.className=x.n?'n new':'n';
+    t.textContent=x.n?'Nuova':isNaN(x.d)?'':x.d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+    s.textContent=x.t;
+    div.append(t,s);
+    return div;
+  }));
 }
-orologio();meteo();notizie();
+function sfoglia(){
+  $('news').style.opacity=0;
+  setTimeout(()=>{pagina++;mostra();$('news').style.opacity=1;},600);
+}
+orologio();pannello();meteo();notizie();
 setInterval(orologio,1000);
-setInterval(scorri,12000);
+setInterval(ruota,15000);
+setInterval(sfoglia,20000);
 setInterval(meteo,15*60000);
-setInterval(notizie,30*60000);
+setInterval(notizie,5*60000);
 </script>
 </body>
 </html>
