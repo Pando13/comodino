@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Comodino</title>
+<style>
+:root{color-scheme:dark}
+html,body{height:100%;margin:0;background:#000;color:#e8b98a;font-family:system-ui,sans-serif}
+body{display:flex;flex-direction:column;justify-content:space-between;padding:6vh 6vw;box-sizing:border-box}
+#ora{font-size:26vw;font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
+.riga{display:flex;justify-content:space-between;font-size:3.6vw;color:#a98a70}
+#news{font-size:3.4vw;line-height:1.35;min-height:2.7em;border-top:1px solid #3a2c20;padding-top:3vh}
+</style>
+</head>
+<body>
+<div class="riga"><span id="data"></span><span id="meteo">Carico il meteo…</span></div>
+<div id="ora"></div>
+<div id="news">Carico le notizie…</div>
+<script>
+const $=id=>document.getElementById(id);
+function orologio(){
+  const d=new Date();
+  $('ora').textContent=d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+  $('data').textContent=d.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
+}
+function cielo(c){
+  if(c===0)return 'sereno';
+  if(c<=3)return 'nuvoloso';
+  if(c<=48)return 'nebbia';
+  if(c<=67)return 'pioggia';
+  if(c<=77)return 'neve';
+  if(c<=82)return 'rovesci';
+  if(c<=86)return 'neve';
+  return 'temporale';
+}
+async function meteo(){
+  try{
+    const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=45.46&longitude=9.19&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Europe%2FRome&forecast_days=1');
+    const j=await r.json();
+    $('meteo').textContent=`Milano ${Math.round(j.current.temperature_2m)}°, ${cielo(j.current.weather_code)} (${Math.round(j.daily.temperature_2m_min[0])}° / ${Math.round(j.daily.temperature_2m_max[0])}°)`;
+  }catch(e){$('meteo').textContent='Meteo non disponibile';}
+}
+let titoli=[],i=0;
+async function notizie(){
+  try{
+    const r=await fetch('https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent('https://www.ansa.it/sito/ansait_rss.xml'));
+    const j=await r.json();
+    if(j.status!=='ok')throw 0;
+    titoli=j.items.map(x=>x.title);i=0;scorri();
+  }catch(e){if(!titoli.length)$('news').textContent='Notizie non disponibili';}
+}
+function scorri(){if(titoli.length)$('news').textContent=titoli[i++%titoli.length];}
+orologio();meteo();notizie();
+setInterval(orologio,1000);
+setInterval(scorri,12000);
+setInterval(meteo,15*60000);
+setInterval(notizie,30*60000);
+</script>
+</body>
+</html>
