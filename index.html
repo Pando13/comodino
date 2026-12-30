@@ -17,10 +17,11 @@ main{flex:1;display:grid;grid-template-columns:1.6fr 1fr;align-items:center;gap:
 .eti{font-size:2.8vw;color:var(--s)}
 .big{font-size:7vw;font-weight:500;line-height:1.1}
 .txt{font-size:3.4vw;line-height:1.3}
-#news{display:grid;gap:1.6vh;transition:opacity .6s}
-.n{display:flex;gap:2vw;align-items:baseline;border-top:1px solid #2b241e;padding-top:1.6vh;font-size:2.9vw}
-.n time{color:var(--s);min-width:9vw}
-.n span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#news{display:grid;grid-template-columns:repeat(3,1fr);gap:1.6vw;height:34vh}
+.n{background:#17120e;border-radius:1.6vw;padding:1.6vw;overflow:hidden;transition:opacity .6s}
+.n time{display:block;font-size:1.9vw;color:var(--s);margin-bottom:.6vh;min-height:1.3em}
+.n span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;font-size:2.4vw;line-height:1.25}
+.n.new{box-shadow:inset 0 0 0 2px var(--a)}
 .n.new time{color:var(--a);font-weight:700}
 #notturno{display:none}
 body.notte{--t:#a9583c;--s:#6e3a28;--a:#a9583c;justify-content:center;text-align:center}
@@ -36,7 +37,7 @@ body.notte #notturno{display:block;font-size:4.2vw;color:var(--s)}
   <section id="box"></section>
 </main>
 <div id="notturno"></div>
-<div id="news"><div class="n">Carico le notizie…</div></div>
+<div id="news"><div class="n">Carico le notizie…</div><div class="n"></div><div class="n"></div></div>
 <script>
 const $=id=>document.getElementById(id);
 let forzata=null,timer;
@@ -85,7 +86,8 @@ function ruota(){
   setTimeout(()=>{k=(k+1)%schede.length;pannello();$('box').style.opacity=1;},600);
 }
 const viste=new Map();
-let titoli=[],pagina=0;
+let titoli=[],prossima=0,turno=0;
+const visibili=[];
 async function notizie(){
   try{
     const r=await fetch('notizie.xml?t='+Date.now());
@@ -93,7 +95,7 @@ async function notizie(){
     const xml=new DOMParser().parseFromString(await r.text(),'text/xml');
     const items=[...xml.querySelectorAll('item')].slice(0,12).map(x=>({
       title:x.querySelector('title')?.textContent.trim()||'',
-      pubDate:x.querySelector('pubDate')?.textContent||''}));
+      pubDate:(x.querySelector('pubDate')||x.getElementsByTagName('dc:date')[0])?.textContent.trim()||''}));
     if(!items.length)throw 0;
     const primo=!viste.size,ora=Date.now();
     let arrivate=false;
@@ -101,30 +103,35 @@ async function notizie(){
       if(!viste.has(x.title)){viste.set(x.title,primo?0:ora);if(!primo)arrivate=true;}
       return {t:new DOMParser().parseFromString(x.title,'text/html').body.textContent,
         d:new Date(x.pubDate),n:ora-viste.get(x.title)<15*60000};
-    }).sort((a,b)=>b.n-a.n||b.d-a.d);
-    if(primo||arrivate){pagina=0;mostra();}
-  }catch(e){if(!titoli.length)$('news').innerHTML='<div class="n">Notizie non disponibili</div>';}
+    }).sort((a,b)=>b.n-a.n||(b.d-a.d)||0);
+    if(primo){[0,1,2].forEach(metti);}
+    else if(arrivate)prossima=0;
+  }catch(e){if(!titoli.length)$('news').firstElementChild.textContent='Notizie non disponibili';}
 }
-function mostra(){
+function metti(posto){
   if(!titoli.length)return;
-  if(pagina*3>=titoli.length)pagina=0;
-  $('news').replaceChildren(...titoli.slice(pagina*3,pagina*3+3).map(x=>{
-    const div=document.createElement('div'),t=document.createElement('time'),s=document.createElement('span');
-    div.className=x.n?'n new':'n';
-    t.textContent=x.n?'Nuova':isNaN(x.d)?'':x.d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
-    s.textContent=x.t;
-    div.append(t,s);
-    return div;
-  }));
+  let x;
+  for(let j=0;j<titoli.length;j++){
+    x=titoli[prossima++%titoli.length];
+    if(!visibili.some((v,p)=>p!==posto&&v===x.t))break;
+  }
+  visibili[posto]=x.t;
+  const div=$('news').children[posto],t=document.createElement('time'),s=document.createElement('span');
+  div.className=x.n?'n new':'n';
+  t.textContent=(x.n?'Nuova ':'')+(isNaN(x.d)?'':x.d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}));
+  s.textContent=x.t;
+  div.replaceChildren(t,s);
 }
 function sfoglia(){
-  $('news').style.opacity=0;
-  setTimeout(()=>{pagina++;mostra();$('news').style.opacity=1;},600);
+  if(!titoli.length)return;
+  const posto=turno++%3,div=$('news').children[posto];
+  div.style.opacity=0;
+  setTimeout(()=>{metti(posto);div.style.opacity=1;},600);
 }
 orologio();pannello();meteo();notizie();
 setInterval(orologio,1000);
 setInterval(ruota,15000);
-setInterval(sfoglia,20000);
+setInterval(sfoglia,8000);
 setInterval(meteo,15*60000);
 setInterval(notizie,5*60000);
 </script>
