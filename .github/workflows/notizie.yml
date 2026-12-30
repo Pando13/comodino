@@ -1,0 +1,29 @@
+name: notizie
+on:
+  push:
+  workflow_dispatch:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v6
+      - name: Scarica le notizie
+        run: |
+          mkdir site
+          cp index.html site/
+          scarica() { curl -fsSL -m 30 -A "Mozilla/5.0" "$1" -o site/notizie.xml && grep -q "<item" site/notizie.xml; }
+          scarica https://tg24.sky.it/rss/tg24_flipboard.ultimenews.xml || scarica https://www.ansa.it/sito/ansait_rss.xml
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
