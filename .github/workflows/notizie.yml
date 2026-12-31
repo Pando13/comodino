@@ -17,12 +17,32 @@ jobs:
       name: github-pages
     steps:
       - uses: actions/checkout@v6
-      - name: Scarica le notizie
+      - name: Scarica notizie e mercati
         run: |
           mkdir site
           cp index.html site/
-          scarica() { curl -fsSL -m 30 -A "Mozilla/5.0" "$1" -o site/notizie.xml && grep -q "<item" site/notizie.xml; }
-          scarica https://tg24.sky.it/rss/tg24_flipboard.ultimenews.xml || scarica https://www.ansa.it/sito/ansait_rss.xml
+          scarica() { curl -fsSL -m 30 -A "Mozilla/5.0" "$2" -o "site/$1" && grep -q "<item" "site/$1"; }
+          A=https://www.ansa.it/sito
+          scarica notizie.xml https://tg24.sky.it/rss/tg24_flipboard.ultimenews.xml || scarica notizie.xml $A/ansait_rss.xml || true
+          scarica italia.xml $A/notizie/cronaca/cronaca_rss.xml || true
+          scarica economia.xml $A/notizie/economia/economia_rss.xml || true
+          scarica tecnologia.xml $A/notizie/tecnologia/tecnologia_rss.xml || true
+          scarica sport.xml $A/notizie/sport/sport_rss.xml || true
+          python3 - <<'PY'
+          import json, urllib.request
+          titoli = {"BTC $": "BTC-USD", "SpaceX $": "SPCX", "S&P 500": "%5EGSPC", "FTSE MIB": "FTSEMIB.MI", "EUR/USD": "EURUSD=X"}
+          out = []
+          for nome, sigla in titoli.items():
+              try:
+                  url = f"https://query1.finance.yahoo.com/v8/finance/chart/{sigla}?range=1d&interval=1d"
+                  req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                  m = json.load(urllib.request.urlopen(req, timeout=20))["chart"]["result"][0]["meta"]
+                  p = m["regularMarketPrice"]
+                  out.append({"n": nome, "p": p, "v": (p / m["chartPreviousClose"] - 1) * 100})
+              except Exception as e:
+                  print(nome, e)
+          json.dump(out, open("site/mercati.json", "w"))
+          PY
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
