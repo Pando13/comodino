@@ -492,7 +492,11 @@ function su(e){
   if(!giu||!e.isPrimary)return;
   const {mosso,eraAperta}=giu,notte=eNotte(new Date()),spento=notte&&!document.body.classList.contains('sbircia');
   giu=null;tieniAcceso();
-  if(!mosso&&!eraAperta){if(spento)sbircia(30);else apri();}
+  if(!mosso){const c=document.body.classList;
+    if(eraAperta||(notte&&c.contains('sbircia'))){
+      clearTimeout(chiusura);clearTimeout(sbirciata);cancelAnimationFrame(richiesto);richiesto=0;
+      salto=0;aperta=false;c.remove('sbircia');nitidezza(PIENA());disegna();return;}
+    if(spento)sbircia(30);else apri();}
   if(aperta){passoVisto=-1;costo=0;if(!richiesto)richiesto=requestAnimationFrame(aggiorna);programmaChiusura();}
   if(e.type==='pointerup'&&matchMedia('(pointer:coarse)').matches&&!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});
 }
@@ -508,11 +512,132 @@ async function tieniAcceso(){
 document.addEventListener('visibilitychange',()=>{tieniAcceso();if(document.visibilityState==='visible')disegna();});
 
 addEventListener('resize',()=>{misura();disegna();});
-misura();disegna();tieniAcceso();meteo();notizie();
+misura();disegna();tieniAcceso();meteo();
 setInterval(()=>{const o=oraIt(new Date());if(o!==mostrato&&!aperta){mostrato=o;disegna();}},1000);
-setInterval(avanti,OGNI*1000);
 setInterval(meteo,15*6e4);
-setInterval(notizie,5*6e4);
+</script>
+<style>
+#strada .titolo,#invito,#tram{display:none}
+#x{position:fixed;inset:0;pointer-events:none;font-size:clamp(13px,min(1.9vw,3.2vh),30px);line-height:1.25}
+#x>*{position:absolute;left:var(--m);right:var(--m);display:flex;gap:1.2vw}
+#x .q{pointer-events:auto;background:rgba(10,16,36,.82);border-radius:14px;padding:.6em .8em;overflow:hidden;min-width:0}
+#xw{top:48vh;height:18vh}#xa{flex:1.7}#xb{flex:1}
+#x small{display:block;color:var(--a);font-weight:700}
+#xc{top:67.5vh;height:5vh}
+#x button{pointer-events:auto;border:0;border-radius:99px;padding:0 1em;font:inherit;background:rgba(10,16,36,.82);color:#fff8ea}
+#x button.on{background:var(--a);color:#141a30}
+#xp{margin-left:auto}
+#xn{top:74vh;bottom:2vh}
+#xn .q{flex:1}
+#xn span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+body.viaggio #x>*,body.notte:not(.sbircia) #x>*{visibility:hidden}
+</style>
+<div id="x">
+ <div id="xw"><div class="q" id="xa"></div><div class="q" id="xb"></div></div>
+ <div id="xc"><button id="xp">Pomodoro 25’</button></div>
+ <div id="xn"><div class="q"></div><div class="q"></div><div class="q"></div></div>
+</div>
+<script>
+(()=>{
+const q=i=>document.getElementById(i);
+document.querySelectorAll('#x .q,#x button').forEach(e=>['pointerdown','pointerup'].forEach(t=>e.addEventListener(t,v=>v.stopPropagation())));
+function box(el,titolo,testo){const a=document.createElement('small'),b=document.createElement('span');a.textContent=titolo;b.textContent=testo;el.replaceChildren(a,b);}
+const getJ=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.json();};
+const mescola=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v[1]);
+
+/* notizie */
+const CAT=[['Tutte','notizie.xml'],['Italia','italia.xml'],['Economia','economia.xml'],['Tecnologia','tecnologia.xml'],['Sport','sport.xml']];
+let cat=0,titoli=[],pos=0,turno=0;
+async function news(){
+  const c=cat;
+  try{
+    const r=await fetch(CAT[c][1]+'?t='+Date.now());if(!r.ok)throw 0;
+    const x=new DOMParser().parseFromString(await r.text(),'text/xml');
+    const l=[...x.querySelectorAll('item')].slice(0,15).map(i=>({t:i.querySelector('title')?.textContent.trim(),d:new Date(i.querySelector('pubDate')?.textContent||'')}));
+    if(c!==cat)return;
+    const vuoto=!titoli.length;titoli=l;
+    if(vuoto){pos=0;[0,1,2].forEach(metti);}
+  }catch(e){if(c===cat&&!titoli.length)[...q('xn').children].forEach(d=>box(d,CAT[c][0],'Non disponibili'));}
+}
+function metti(p){
+  if(!titoli.length)return;
+  const n=titoli[pos++%titoli.length];
+  box(q('xn').children[p],isNaN(n.d)?CAT[cat][0]:n.d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}),n.t);
+}
+CAT.forEach((c,i)=>{
+  const b=document.createElement('button');b.textContent=c[0];if(!i)b.className='on';
+  b.onclick=()=>{cat=i;titoli=[];q('xc').querySelectorAll('button').forEach(e=>e.classList.toggle('on',e===b));news();};
+  ['pointerdown','pointerup'].forEach(t=>b.addEventListener(t,v=>v.stopPropagation()));
+  q('xc').insertBefore(b,q('xp'));
+});
+
+/* curiosita, accadde oggi, quiz */
+const CUR=['Un polpo ha tre cuori.','Su Venere un giorno dura più di un anno.','La Torre Eiffel d’estate cresce di diversi centimetri.','Le banane sono leggermente radioattive per il potassio-40.','La luce del Sole impiega circa 8 minuti e 20 secondi ad arrivare.','Il Canada ha le coste più lunghe del mondo.','Lo squalo della Groenlandia può vivere per secoli.','Il miele, ben conservato, dura quasi all’infinito.','I vombati producono feci a forma di cubo.','L’Australia è più larga del diametro della Luna.','Cleopatra è più vicina a noi che alla costruzione della piramide di Cheope.','L’Università di Oxford è più antica dell’impero azteco.','Le lontre marine si tengono per le zampe mentre dormono.','Il cuore di una balenottera azzurra pesa più di 100 kg.','Il Vaticano misura circa 0,44 km².','Gli squali esistono da prima degli alberi.','Un fulmine può superare di cinque volte la temperatura della superficie del Sole.','Il termine “robot” viene da un dramma ceco del 1920.','Il primo “bug” registrato su un computer fu una falena, nel 1947.','Il regolatore di Watt è un classico esempio di controllo in retroazione.','Saturno ha una densità media inferiore a quella dell’acqua.','L’acciaio della Torre Eiffel è in realtà ferro puddellato.','Le giraffe hanno sette vertebre cervicali, come noi.','La Russia attraversa undici fusi orari.','Il Monte Everest supera gli 8.800 metri.','Il suono non si propaga nel vuoto.','I fenicotteri sono rosa per i pigmenti di ciò che mangiano.','La Finlandia ha oltre centomila laghi.','Il koala ha impronte digitali simili alle nostre.','Alessandro Volta presentò la sua pila nel 1800.'];
+const CAP=[['AU','Australia','Canberra'],['CA','Canada','Ottawa'],['MN','Mongolia','Ulan Bator'],['PE','Perù','Lima'],['KE','Kenya','Nairobi'],['IS','Islanda','Reykjavík'],['NZ','Nuova Zelanda','Wellington'],['MA','Marocco','Rabat'],['VN','Vietnam','Hanoi'],['UY','Uruguay','Montevideo'],['SI','Slovenia','Lubiana'],['NP','Nepal','Kathmandu'],['BR','Brasile','Brasilia'],['TR','Turchia','Ankara'],['CH','Svizzera','Berna'],['KZ','Kazakistan','Astana'],['EE','Estonia','Tallinn'],['CL','Cile','Santiago'],['ET','Etiopia','Addis Abeba'],['KR','Corea del Sud','Seul']];
+const FOR=[['Legge di Ohm','V = R · I'],['Potenza in trifase equilibrato','P = √3 · V · I · cos φ'],['Costante di tempo di un circuito RC','τ = R · C'],['Frequenza di taglio di un filtro RC','f = 1 / (2πRC)'],['Trasformata di Laplace di un gradino unitario','1 / s'],['Teorema di Nyquist-Shannon','fc > 2 · fmax']];
+const bandiera=c=>String.fromCodePoint(...[...c].map(l=>127397+l.charCodeAt()));
+const quiz=mescola([...CAP.map(c=>['Qual è la capitale: '+c[1]+'?',c[2]]),...CAP.map(c=>['Di che Paese è '+bandiera(c[0])+' ?',c[1]]),...FOR]);
+let cur=mescola([...CUR]),oggi=[],giorno='',nc=0,nq=0,no=0,k=0,risposta;
+async function accadde(){
+  const d=new Date(),g=(d.getDate()===1?'1º':d.getDate())+'_'+d.toLocaleDateString('it-IT',{month:'long'});
+  if(g===giorno)return;
+  try{
+    const j=await getJ('https://it.wikipedia.org/w/api.php?action=parse&format=json&origin=*&prop=text&page='+encodeURIComponent(g));
+    const h=new DOMParser().parseFromString(j.parse.text['*'],'text/html');
+    h.querySelectorAll('sup').forEach(e=>e.remove());
+    let si=false;const l=[];
+    h.querySelectorAll('h2,li').forEach(e=>{if(e.tagName==='H2')si=e.textContent.startsWith('Eventi');else if(si&&/^\d{3,4}\s*[-–]/.test(e.textContent)&&e.textContent.length<170)l.push(e.textContent);});
+    oggi=mescola(l);giorno=g;
+  }catch(e){}
+}
+function sinistra(){
+  clearTimeout(risposta);
+  const t=k++%3;
+  if(t===1&&oggi.length)return box(q('xa'),'Accadde oggi',oggi[no++%oggi.length]);
+  if(t===2){const [d,r]=quiz[nq++%quiz.length];box(q('xa'),'Quiz',d);risposta=setTimeout(()=>box(q('xa'),'Quiz',d+' → '+r),10000);return;}
+  box(q('xa'),'Curiosità',cur[nc++%cur.length]);
+}
+
+/* sole e luna, Milan, mercati */
+let sole='',milan=[],mercati=[],j=0;
+async function dati(){
+  accadde();
+  try{
+    const d=(await getJ('https://api.open-meteo.com/v1/forecast?latitude=45.46&longitude=9.19&daily=sunrise,sunset,daylight_duration&timezone=Europe%2FRome&forecast_days=1')).daily,m=Math.round(d.daylight_duration[0]/60);
+    sole=`Alba ${d.sunrise[0].slice(11)} · tramonto ${d.sunset[0].slice(11)} · ${Math.floor(m/60)} h ${m%60} min di luce`;
+  }catch(e){}
+  try{
+    const r=await getJ('https://site.api.espn.com/apis/site/v2/sports/soccer/ita.1/teams/103/schedule?fixture=true');
+    milan=r.events.filter(e=>new Date(e.date)>Date.now()).sort((a,b)=>new Date(a.date)-new Date(b.date)).slice(0,3).map(e=>{
+      const c=e.competitions[0].competitors,n=h=>c.find(x=>x.homeAway===h).team.shortDisplayName;
+      return new Date(e.date).toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'numeric'})+' '+new Date(e.date).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})+' · '+n('home')+' - '+n('away');});
+  }catch(e){}
+  try{mercati=await getJ('mercati.json?t='+Date.now());}catch(e){}
+}
+function destra(){
+  const luna=['nuova','crescente','primo quarto','gibbosa crescente','piena','gibbosa calante','ultimo quarto','calante'][Math.round(astri(new Date()).fase/45)%8];
+  const s=[['Sole e luna',sole&&sole+'\nLuna '+luna],['Milan, Serie A',milan.join('\n')],['Mercati',mercati.map(m=>`${m.n} ${m.p.toLocaleString('it-IT',{maximumFractionDigits:2})} (${m.v>0?'+':''}${m.v.toFixed(1)}%)`).join('\n')]].filter(x=>x[1]);
+  if(!s.length)return;
+  box(q('xb'),...s[j++%s.length]);q('xb').lastChild.style.whiteSpace='pre-line';
+}
+
+/* pomodoro */
+let fine=0,pausa=false,tick;
+q('xp').onclick=()=>{
+  if(fine){fine=0;clearInterval(tick);q('xp').textContent='Pomodoro 25’';q('xp').className='';return;}
+  pausa=false;fine=Date.now()+25*6e4;q('xp').className='on';
+  tick=setInterval(()=>{
+    let s=Math.round((fine-Date.now())/1000);
+    if(s<=0){pausa=!pausa;s=(pausa?5:25)*60;fine=Date.now()+s*1000;}
+    q('xp').textContent=(pausa?'Pausa ':'Studio ')+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  },500);
+};
+
+news();dati().then(()=>{sinistra();destra();});
+setInterval(()=>{const p=turno++%3;metti(p);},8000);
+setInterval(sinistra,20000);setInterval(destra,12000);
+setInterval(news,5*6e4);setInterval(dati,30*6e4);
+})();
 </script>
 </body>
 </html>
